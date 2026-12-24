@@ -16,16 +16,78 @@ type TUseTextToSpeech = {
   index?: number;
 };
 
-/* NEW: Remove thinking/reasoning before sending to TTS */
+/* Remove thinking/reasoning before sending to TTS */
 const stripThinking = (text: string): string => {
   return text
-    // Remove <thinking>...</thinking> blocks
     .replace(/<thinking>[\s\S]*?<\/thinking>/gi, '')
-    // Remove "Thoughts:" / "Reasoning:" sections (until blank line)
     .replace(/^(Thoughts?|Reasoning):\s*[\s\S]*?\n\n/gmi, '')
-    // Remove blockquoted thinking sections
     .replace(/^>\s*(Thoughts?|Reasoning)[:\s][\s\S]*?\n\n/gmi, '')
     .trim();
+};
+
+/* Convert markdown to clean, natural text for TTS */
+const stripMarkdown = (text: string): string => {
+  return text
+    // Remove code blocks entirely
+    .replace(/```[\s\S]*?```/g, '')
+    // Inline code: keep text
+    .replace(/`([^`]*)`/g, '$1')
+    // Remove images
+    .replace(/!\[.*?\]\(.*?\)/g, '')
+    // Links: keep text, remove URL
+    .replace(/\[([^\]]+)\]\(.*?\)/g, '$1')
+    // Remove heading markers
+    .replace(/^#{1,6}\s+/gm, '')
+    // Remove bold
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    // Remove italic
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/_(.*?)_/g, '$1')
+    // Remove strikethrough
+    .replace(/~~(.*?)~~/g, '$1')
+    // Remove blockquote markers
+    .replace(/^\s*>+\s*/gm, '')
+    // Remove horizontal rules
+    .replace(/^\s*[-*_]{3,}\s*$/gm, '')
+    // Convert arrows to words
+    .replace(/→/g, ' to ')
+    .replace(/←/g, ' from ')
+    .replace(/⇒/g, ' means ')
+    // Replace common symbols with spoken words
+    .replace(/×/g, ' times ')
+    .replace(/÷/g, ' divided by ')
+    .replace(/±/g, ' plus or minus ')
+    .replace(/≈/g, ' approximately ')
+    .replace(/≤/g, ' less than or equal to ')
+    .replace(/≥/g, ' greater than or equal to ')
+    .replace(/~/g, ' about ')
+    .replace(/§/g, ' section ')
+    .replace(/€/g, ' euros ')
+    .replace(/£/g, ' pounds ')
+    .replace(/\$/g, ' dollars ')
+    // Convert table separator rows to empty
+    .replace(/^\|[\s\-:|]+\|$/gm, '')
+    // Convert table rows to comma-separated text
+    .replace(/^\|(.+)\|$/gm, (_match, row) => {
+      const cells = row.split('|').map((c: string) => c.trim()).filter(Boolean);
+      return cells.join(', ');
+    })
+    // Remove remaining pipes
+    .replace(/\|/g, ', ')
+    // Remove unordered list markers
+    .replace(/^\s*[-*+]\s+/gm, '')
+    // Remove ordered list numbers
+    .replace(/^\s*\d+\.\s+/gm, '')
+    // Clean up whitespace
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+};
+
+/* Prepare any text for TTS: strip thinking, then markdown */
+const prepareForTTS = (text: string): string => {
+  return stripMarkdown(stripThinking(text));
 };
 
 const useTTSExternal = (props?: TUseTextToSpeech) => {
@@ -77,7 +139,7 @@ const useTTSExternal = (props?: TUseTextToSpeech) => {
           typeof messageContent === 'string'
             ? messageContent
             : parseTextParts(messageContent, true);
-        generateSpeech(stripThinking(parsedMessage), false); /* CHANGED */
+        generateSpeech(prepareForTTS(parsedMessage), false);
       }
     }, 1000);
   };
@@ -97,7 +159,7 @@ const useTTSExternal = (props?: TUseTextToSpeech) => {
       const messageContent = content ?? '';
       const parsedMessage =
         typeof messageContent === 'string' ? messageContent : parseTextParts(messageContent, true);
-      generateSpeech(stripThinking(parsedMessage), false); /* CHANGED */
+      generateSpeech(prepareForTTS(parsedMessage), false);
     }
   };
 
