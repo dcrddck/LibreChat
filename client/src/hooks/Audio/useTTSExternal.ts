@@ -16,6 +16,18 @@ type TUseTextToSpeech = {
   index?: number;
 };
 
+/* NEW: Remove thinking/reasoning before sending to TTS */
+const stripThinking = (text: string): string => {
+  return text
+    // Remove <thinking>...</thinking> blocks
+    .replace(/<thinking>[\s\S]*?<\/thinking>/gi, '')
+    // Remove "Thoughts:" / "Reasoning:" sections (until blank line)
+    .replace(/^(Thoughts?|Reasoning):\s*[\s\S]*?\n\n/gmi, '')
+    // Remove blockquoted thinking sections
+    .replace(/^>\s*(Thoughts?|Reasoning)[:\s][\s\S]*?\n\n/gmi, '')
+    .trim();
+};
+
 const useTTSExternal = (props?: TUseTextToSpeech) => {
   const { messageId, content, isLast = false, index = 0 } = props ?? {};
 
@@ -65,7 +77,7 @@ const useTTSExternal = (props?: TUseTextToSpeech) => {
           typeof messageContent === 'string'
             ? messageContent
             : parseTextParts(messageContent, true);
-        generateSpeech(parsedMessage, false);
+        generateSpeech(stripThinking(parsedMessage), false); /* CHANGED */
       }
     }, 1000);
   };
@@ -85,7 +97,7 @@ const useTTSExternal = (props?: TUseTextToSpeech) => {
       const messageContent = content ?? '';
       const parsedMessage =
         typeof messageContent === 'string' ? messageContent : parseTextParts(messageContent, true);
-      generateSpeech(parsedMessage, false);
+      generateSpeech(stripThinking(parsedMessage), false); /* CHANGED */
     }
   };
 
